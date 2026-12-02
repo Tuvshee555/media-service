@@ -35,7 +35,7 @@ test("paths that escape the bucket layout or reach stored variants are refused",
 test("every requested width snaps to a few stored sizes", () => {
   const widths = [16, 32, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840];
   const names = new Set(widths.map((w) => planVariant({ ext: "jpg", transforms: { f: "auto", w: String(w) } }, "image/avif,image/webp").name));
-  assert.deepEqual([...names], ["w400.webp", "w960.webp", "w1920.webp", "w2160.webp"]);
+  assert.deepEqual([...names], ["w400.webp", "w828.webp", "w1200.webp", "w1920.webp", "w2160.webp"]);
 });
 
 test("Messenger posters stay full quality JPEG; GIFs and plain URLs are served as they are", () => {

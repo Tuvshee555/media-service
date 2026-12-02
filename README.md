@@ -13,7 +13,7 @@ saved links; only the host changes.
 
 - Signatures are Cloudinary's, SHA-1 or SHA-256, valid for one hour. Each project has its own cloud
   name, key and secret in the `CLIENTS` secret.
-- Resizing honours `w_` and `f_`, at fixed qualities. Widths snap to 400, 960, 1920 or 2160, and each result is stored in R2,
+- Resizing honours `w_` and `f_`, at fixed qualities. Widths snap to 400, 828, 1200, 1920 or 2160, and each result is stored in R2,
   so visits cost no resizes. If the monthly resize allowance runs out, the original is served.
 - Accepted: JPG, PNG, WebP, GIF, AVIF, MP4, WebM, MOV, PDF, judged by content. Not HEIC, SVG or HTML.
 - **Everything is public to anyone with the link.** Never store customer documents, passports or

@@ -89,7 +89,7 @@ export function parseDelivery(pathname) {
  * Only these widths are ever made, however many sizes a page asks for: next/image asks for up to
  * 16 per photo, and one resize per size per photo is what used up the old host's allowance.
  */
-const WIDTHS = [400, 960, 1920];
+const WIDTHS = [400, 828, 1200, 1920];
 const POSTER_WIDTH = 2160;
 
 /** The stored variant that answers this request, or null when the original does. */
