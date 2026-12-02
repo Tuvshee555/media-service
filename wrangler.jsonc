@@ -1,0 +1,11 @@
+{
+  "name": "media-service",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "media-service" }],
+  "images": { "binding": "IMAGES" },
+  "observability": { "enabled": true }
+  // Secret, set with `npx wrangler secret put CLIENTS`:
+  // {"<cloud>": {"key": "<api key>", "secret": "<api secret>"}}
+}
