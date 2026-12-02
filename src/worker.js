@@ -178,6 +178,17 @@ async function serveOriginal(request, env, key, extra) {
   return new Response(object.body, { headers });
 }
 
+const PLACEHOLDER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><path fill="#ebe5da" d="M0 0h800v600H0z"/><circle cx="470" cy="235" r="28" fill="#cfc6b6"/><path fill="#cfc6b6" d="M270 390l100-140 62 84 34-42 74 98z"/></svg>`;
+
+/** Still a 404, but a page's <img> draws the body: a quiet picture instead of a broken icon. */
+function missingPhoto(request) {
+  if (!/^image\//.test(request.headers.get("accept") || "")) return fail(404, "Resource not found");
+  return new Response(request.method === "HEAD" ? null : PLACEHOLDER, {
+    status: 404,
+    headers: { ...CORS, "content-type": "image/svg+xml", "cache-control": "public, max-age=60", vary: "Accept", "x-content-type-options": "nosniff" },
+  });
+}
+
 async function deliver(request, env, url) {
   const asset = parseDelivery(url.pathname);
   if (!asset) return fail(404, "Resource not found");
@@ -192,7 +203,7 @@ async function deliver(request, env, url) {
   if (saved) return new Response(request.method === "HEAD" ? null : saved.body, { headers: fileHeaders(saved, vary) });
 
   const original = await env.MEDIA.get(asset.key);
-  if (!original) return fail(404, "Resource not found");
+  if (!original) return missingPhoto(request);
   try {
     const input = env.IMAGES.input(original.body);
     const sized = variant.width ? input.transform({ width: variant.width, fit: "scale-down" }) : input;
