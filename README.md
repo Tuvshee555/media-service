@@ -16,8 +16,10 @@ saved links; only the host changes.
 - Resizing honours `w_` and `f_`, at fixed qualities. Widths snap to 400, 828, 1200, 1920 or 2160, and each result is stored in R2,
   so visits cost no resizes. If the monthly resize allowance runs out, the original is served.
 - Accepted: JPG, PNG, WebP, GIF, AVIF, MP4, WebM, MOV, PDF, judged by content. Not HEIC, SVG or HTML.
-- **Everything is public to anyone with the link.** Never store customer documents, passports or
-  private job photos here. Cloudinary's `authenticated` uploads are refused.
+- **Uploads are public to anyone with the link**, unless sent with `type=authenticated`. A private file has
+  no public address: the project's server reads it with a signed `GET /v1_1/<cloud>/<type>/download` and
+  decides who may see it (`cleaning-com`: `src/server/storage/index.ts`). Customer passports and documents
+  stay in the private store they are in now.
 - Not supported: cropping, blur or other effects, fetching remote URLs, Cloudinary's Admin API.
 
 ## First deploy
@@ -46,7 +48,7 @@ Restore a backup with the same four variables: `npm run import -- <folder>`. It 
 4. Upload a photo and a video in the project's admin, and look at the page in a browser.
 
 The secret stays on the server: never in browser code, `NEXT_PUBLIC_*`, git or a chat. Private files
-(passports, customer documents) never go here.
+are sent with `type=authenticated`, never as a normal upload.
 
 ## Limits to watch (Cloudflare free plan, checked 2026-12-02)
 

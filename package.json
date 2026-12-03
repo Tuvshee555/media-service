@@ -9,6 +9,7 @@
     "deploy": "wrangler deploy",
     "test": "node --test test/lib.test.js",
     "test:live": "node --test test/live.test.js",
+    "setup-computer": "node scripts/setup-computer.mjs",
     "new-client": "node scripts/new-client.mjs",
     "import": "node scripts/import-folder.mjs"
   },

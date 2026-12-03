@@ -9,7 +9,12 @@ import { contentTypeFor, parseDelivery, planVariant, safePublicId, signatureMatc
  *   GET  /<cloud>/<type>/upload/[transforms/][v123/]<public id>.<ext>
  *
  * Files are stored without the version number, as Cloudinary does: the version in a URL only
- * busts caches. Private ("authenticated") assets are refused: everything here is public.
+ * busts caches.
+ *
+ * Private files: upload and destroy with type=authenticated. They live under _private/, which no
+ * delivery address can name, and are read only with a signed request, by the project's own server:
+ *
+ *   GET /v1_1/<cloud>/<type>/download?public_id=…&format=…&type=authenticated&timestamp&api_key&signature
  */
 
 const CORS = {
@@ -50,6 +55,12 @@ async function authorize(env, cloud, params) {
 async function dropVariants(env, key) {
   const listed = await env.MEDIA.list({ prefix: `_variants/${key}/` });
   if (listed.objects.length) await env.MEDIA.delete(listed.objects.map((object) => object.key));
+}
+
+/** Where an asset is stored; null for a type we do not know. */
+function storagePrefix(cloud, type, access = "upload") {
+  if (access === "upload") return `${cloud}/${type}/upload/`;
+  return access === "authenticated" ? `_private/${cloud}/${type}/` : null;
 }
 
 function newPublicId(params) {
@@ -94,7 +105,8 @@ async function upload(request, env, url, cloud, requested) {
 
   const denied = await authorize(env, cloud, params);
   if (denied) return fail(401, denied);
-  if (params.type && params.type !== "upload") return fail(400, "Only public uploads are supported");
+  if (!storagePrefix(cloud, requested, params.type || undefined)) return fail(400, "type must be upload or authenticated");
+  const isPrivate = params.type === "authenticated";
 
   const bytes = await readFile(form.get("file"));
   if (!bytes?.length) return fail(400, "Send the file's bytes; remote URLs are not fetched");
@@ -105,13 +117,14 @@ async function upload(request, env, url, cloud, requested) {
 
   const publicId = newPublicId(params);
   if (!publicId) return fail(400, "Invalid public_id or folder");
-  const key = `${cloud}/${kind.type}/upload/${publicId}.${kind.ext}`;
+  const key = `${storagePrefix(cloud, kind.type, params.type || undefined)}${publicId}.${kind.ext}`;
   let size = {};
   if (kind.type === "image") {
     const info = await env.IMAGES.info(new Blob([bytes]).stream()).catch(() => null);
     if (info?.width) size = { width: info.width, height: info.height };
   }
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: contentTypeFor(kind.ext) } });
+  if (isPrivate) return json({ public_id: publicId, resource_type: kind.type, type: "authenticated", format: kind.ext, bytes: bytes.length, ...size });
   if (params.public_id) await dropVariants(env, key);
   return uploaded(url, cloud, kind.type, publicId, kind.ext, bytes.length, size);
 }
@@ -140,7 +153,9 @@ async function destroy(request, env, cloud, type) {
   if (denied) return fail(401, denied);
   const publicId = safePublicId(params.public_id);
   if (!publicId) return fail(400, "Invalid public_id");
-  const base = `${cloud}/${type}/upload/${publicId}`;
+  const prefix = storagePrefix(cloud, type, params.type || undefined);
+  if (!prefix) return fail(400, "type must be upload or authenticated");
+  const base = `${prefix}${publicId}`;
   // Exactly this asset: "<id>" for raw, "<id>.<ext>" otherwise. Never a neighbour sharing the prefix.
   const listed = await env.MEDIA.list({ prefix: type === "raw" ? base : `${base}.` });
   const keys = listed.objects.map((o) => o.key).filter((key) => (type === "raw" ? key === base : /^\.[a-z0-9]+$/.test(key.slice(base.length))));
@@ -148,6 +163,21 @@ async function destroy(request, env, cloud, type) {
   for (const key of keys) await dropVariants(env, key);
   await env.MEDIA.delete(keys);
   return json({ result: "ok" });
+}
+
+/** A private file's bytes, for the project's server only. Never cached. */
+async function download(env, url, cloud, type) {
+  const params = Object.fromEntries(url.searchParams);
+  const denied = await authorize(env, cloud, params);
+  if (denied) return fail(401, denied);
+  const publicId = safePublicId(params.public_id);
+  if (params.type !== "authenticated" || !publicId || !/^[a-z0-9]{2,5}$/.test(params.format || "")) return fail(400, "Invalid request");
+  const object = await env.MEDIA.get(`${storagePrefix(cloud, type, "authenticated")}${publicId}.${params.format}`);
+  if (!object) return fail(404, "Resource not found");
+  // No CORS headers: a browser page has no business reading these.
+  return new Response(object.body, {
+    headers: { "content-type": contentTypeFor(params.format), "content-length": String(object.size), "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
+  });
 }
 
 function fileHeaders(object, extra = {}) {
@@ -231,10 +261,11 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (url.pathname === "/health") return json({ ok: true });
     try {
-      const api = url.pathname.match(/^\/v1_1\/([a-z0-9-]+)\/(image|video|raw|auto)\/(upload|destroy)$/);
+      const api = url.pathname.match(/^\/v1_1\/([a-z0-9-]+)\/(image|video|raw|auto)\/(upload|destroy|download)$/);
       if (api) {
         const [, cloud, type, action] = api;
         if (request.method === "POST" && action === "destroy" && type !== "auto") return await destroy(request, env, cloud, type);
+        if (request.method === "GET" && action === "download" && type !== "auto") return await download(env, url, cloud, type);
         if (request.method === "POST" && action === "upload") return await upload(request, env, url, cloud, type);
         if (request.method === "PUT" && action === "upload" && type === "video") return await uploadStream(request, env, url, cloud);
         return fail(405, "Method not allowed");
