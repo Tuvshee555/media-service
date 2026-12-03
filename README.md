@@ -12,7 +12,7 @@ saved links; only the host changes.
 | Show | `GET /<cloud>/<type>/upload/[f_auto,w_640/][v123/]<public id>.<ext>` |
 
 - Signatures are Cloudinary's, SHA-1 or SHA-256, valid for one hour. Each project has its own cloud
-  name, key and secret in the `CLIENTS` secret.
+  name, key and secret (`CLIENT_<NAME>`; Uudam's is in `CLIENTS`).
 - Resizing honours `w_` and `f_`, at fixed qualities. Widths snap to 400, 828, 1200, 1920 or 2160, and each result is stored in R2,
   so visits cost no resizes. If the monthly resize allowance runs out, the original is served.
 - Accepted: JPG, PNG, WebP, GIF, AVIF, MP4, WebM, MOV, PDF, judged by content. Not HEIC, SVG or HTML.
@@ -26,17 +26,27 @@ saved links; only the host changes.
 2. `npm install`, then `npx wrangler login`
 3. `npx wrangler r2 bucket create media-service`
 4. `npm run deploy`
-5. `npx wrangler secret put CLIENTS` and paste `{"<cloud>":{"key":"<random>","secret":"<long random>"}}`
+5. `npm run new-client -- <name>` for the first project
 6. Check it: set `MEDIA_ORIGIN`, `MEDIA_CLOUD`, `MEDIA_KEY`, `MEDIA_SECRET`, then `npm run test:live`
 
 Restore a backup with the same four variables: `npm run import -- <folder>`. It keeps old public ids.
 
-## Connect a project
+## Use it in a project (new or old)
 
-- `cloudinary` npm package: add `upload_prefix: "https://<media host>"` to `cloudinary.config`.
-- Direct `fetch`: replace `https://api.cloudinary.com` with the media host.
-- Where the app checks for or resizes `res.cloudinary.com` links, accept the media host too.
-- Videos sent as a multipart form need the `PUT` call above once they pass 25 MB.
+1. Once per computer: `npm install` here, then `npx wrangler login --device --browser=false`.
+2. `npm run new-client -- <name> --vercel <vercel project>` makes the project's own key and saves four
+   settings in Vercel: `MEDIA_ORIGIN`, `MEDIA_CLOUD`, `MEDIA_API_KEY`, `MEDIA_API_SECRET`.
+   The same four are in `.env.<name>` here, for the project's `.env.local`.
+3. New project: copy `examples/upload.ts`.
+   Project that uses Cloudinary: keep its code and
+   - with the `cloudinary` package, pass `upload_prefix: MEDIA_ORIGIN`, `cloud_name: MEDIA_CLOUD` and the key and secret;
+   - with direct `fetch`, replace `https://api.cloudinary.com` with `MEDIA_ORIGIN`;
+   - where it checks or resizes `res.cloudinary.com` links, accept `MEDIA_ORIGIN` too (also `images.remotePatterns`);
+   - send videos over 25 MB with the `PUT` call above.
+4. Upload a photo and a video in the project's admin, and look at the page in a browser.
+
+The secret stays on the server: never in browser code, `NEXT_PUBLIC_*`, git or a chat. Private files
+(passports, customer documents) never go here.
 
 ## Limits to watch (Cloudflare free plan, checked 2026-12-02)
 

@@ -27,8 +27,13 @@ const VIDEO_TYPES = { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime
 const json = (body, status = 200) => Response.json(body, { status, headers: { ...CORS, "cache-control": "no-store" } });
 const fail = (status, message) => json({ error: { message } }, status);
 
-/** CLIENTS is a secret: {"<cloud>": {"key": "...", "secret": "..."}} */
+/**
+ * Each project's key is its own secret, CLIENT_<NAME> = {"key": "...", "secret": "..."}, so adding one
+ * (scripts/new-client.mjs) never needs the others. CLIENTS holds the first one, Uudam's.
+ */
 function clientFor(env, cloud) {
+  const own = env[`CLIENT_${cloud.toUpperCase().replaceAll("-", "_")}`];
+  if (own) return JSON.parse(own);
   const clients = JSON.parse(env.CLIENTS || "{}");
   return Object.hasOwn(clients, cloud) ? clients[cloud] : null;
 }
